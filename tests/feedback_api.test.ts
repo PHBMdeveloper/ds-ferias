@@ -77,6 +77,30 @@ describe("Feedback API", () => {
       const res = await POST(req);
       expect(res.status).toBe(400);
     });
+
+    it("sanitiza os campos de entrada (type, message, anonymousName) removendo tags HTML", async () => {
+      vi.mocked(getSessionUser).mockResolvedValueOnce({ id: "u1", role: "FUNCIONARIO" } as any);
+      vi.mocked((prisma as any).feedback.create).mockResolvedValueOnce({ id: "fb-xss" } as any);
+
+      const body = {
+        type: "<script>alert(1)</script>SUGGESTION",
+        message: "Sugestão com <b onmouseover=alert(1)>XSS</b>",
+        isAnonymous: true,
+        anonymousName: "Hacker <img src=x onerror=alert(1)>"
+      };
+      const req = new Request("http://localhost/api/feedback", { method: "POST", body: JSON.stringify(body) });
+
+      const res = await POST(req);
+      expect(res.status).toBe(200);
+
+      expect((prisma as any).feedback.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          type: "alert(1)SUGGESTION",
+          message: "Sugestão com XSS",
+          anonymousName: "Hacker"
+        })
+      });
+    });
   });
 
   describe("Admin Routes /api/admin/feedbacks/[id]", () => {
