@@ -2,16 +2,21 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import { sanitizeText } from "@/lib/validation";
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
 
   try {
-    const { type, message, isAnonymous, anonymousName } = await request.json();
+    const rawBody = await request.json();
+    const type = sanitizeText(rawBody.type);
+    const message = sanitizeText(rawBody.message);
+    const isAnonymous = Boolean(rawBody.isAnonymous);
+    const anonymousName = sanitizeText(rawBody.anonymousName);
 
     if (!type || !message) {
-      logger.warn("Feedback: dados inválidos", { userId: user.id, type, message });
+      logger.warn("Feedback: dados inválidos", { userId: user.id, type, inputMessage: message });
       return NextResponse.json({ error: "Tipo e mensagem são obrigatórios" }, { status: 400 });
     }
 
