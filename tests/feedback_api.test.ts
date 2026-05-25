@@ -69,7 +69,32 @@ describe("Feedback API", () => {
       });
     });
 
-    it("retorna 400 se dados estiverem faltando", async () => {
+    it("sanitiza inputs para evitar Stored XSS e remove tags HTML", async () => {
+      vi.mocked(getSessionUser).mockResolvedValueOnce({ id: "u1", role: "FUNCIONARIO" } as any);
+      vi.mocked((prisma as any).feedback.create).mockResolvedValueOnce({ id: "fb3" } as any);
+
+      const body = {
+        type: "<script>BUG</script>BUG",
+        message: "<p>Erro na tela <b>grave</b></p>",
+        isAnonymous: true,
+        anonymousName: "<h1>Hacker</h1>"
+      };
+      const req = new Request("http://localhost/api/feedback", { method: "POST", body: JSON.stringify(body) });
+
+      const res = await POST(req);
+      expect(res.status).toBe(200);
+
+      expect((prisma as any).feedback.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          user: undefined,
+          type: "BUGBUG",
+          message: "Erro na tela grave",
+          anonymousName: "Hacker"
+        })
+      });
+    });
+
+    it("retorna 400 se dados estiverem faltando ou totalmente removidos pela sanitização", async () => {
       vi.mocked(getSessionUser).mockResolvedValueOnce({ id: "u1" } as any);
       const body = { type: "BUG" }; // falta message
       const req = new Request("http://localhost/api/feedback", { method: "POST", body: JSON.stringify(body) });
