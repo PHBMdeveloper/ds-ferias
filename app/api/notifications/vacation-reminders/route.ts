@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { notifyUpcomingVacationReminder, notifyReturnToWorkReminder } from "@/lib/notifications";
@@ -21,7 +22,15 @@ function parseCronAuth(request: Request): string {
 function isAuthorized(request: Request): boolean {
   const expected = (process.env.REMINDER_CRON_SECRET ?? process.env.CRON_SECRET ?? "").trim();
   if (!expected) return false;
-  return parseCronAuth(request) === expected;
+
+  const actual = parseCronAuth(request);
+  if (actual.length !== expected.length) return false;
+
+  try {
+    return crypto.timingSafeEqual(Buffer.from(actual), Buffer.from(expected));
+  } catch {
+    return false;
+  }
 }
 
 export async function GET(request: Request) {
