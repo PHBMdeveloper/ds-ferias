@@ -40,6 +40,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Data de admissão inválida." }, { status: 400 });
   }
 
+  if (getRoleLevel(role) > getRoleLevel(user.role)) {
+    return NextResponse.json({ error: "Não é possível criar um usuário com nível de acesso superior ao seu." }, { status: 403 });
+  }
+
   try {
     const defaultPasswordHash = hashNewUserPassword("senha123");
 
